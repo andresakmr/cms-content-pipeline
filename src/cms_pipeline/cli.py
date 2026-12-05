@@ -7,6 +7,7 @@ from .content_loader import load_content
 from .publishers.base import Publisher, PublisherError
 from .publishers.wordpress import WordPressPublisher
 from .seo_qa import has_blocking_issues, run_seo_qa
+from .verify import VerifyError, evaluate_page, fetch_page
 
 
 def get_publisher(cms: str) -> Publisher:
@@ -83,6 +84,23 @@ def cmd_publish(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_verify(args: argparse.Namespace) -> int:
+    try:
+        data = fetch_page(args.url)
+    except VerifyError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+    issues = evaluate_page(data, args.title or "")
+    for issue in issues:
+        print(f"[{issue.severity.upper()}] {issue.code}: {issue.message}")
+    log_event({"action": "verify", "url": args.url, "issues": [i.code for i in issues]})
+    if has_blocking_issues(issues):
+        print(f"VERIFY FAILED: {args.url}")
+        return 1
+    print(f"VERIFIED in a real browser: {args.url}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="cms_pipeline")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -98,6 +116,11 @@ def build_parser() -> argparse.ArgumentParser:
     mode.add_argument("--dry-run", action="store_true", help="Show planned changes only (default)")
     mode.add_argument("--publish", action="store_true", help="Actually send the request")
     pub.set_defaults(func=cmd_publish)
+
+    ver = sub.add_parser("verify", help="Open a live page in a browser and check it")
+    ver.add_argument("--url", required=True)
+    ver.add_argument("--title", help="Expected title and H1")
+    ver.set_defaults(func=cmd_verify)
 
     return parser
 
