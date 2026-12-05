@@ -13,7 +13,8 @@ It is an MVP built to show the architecture of an SEO automation workflow: valid
 3. Shows the planned CMS changes (dry run is the default).
 4. With `--publish`, creates a **draft** in WordPress through the REST API.
 5. Reads the draft back from the API and compares title, slug, content and status.
-6. Writes every action to an audit log (never credentials).
+6. After the draft is published by a person, the pipeline opens the live page in Chromium with Playwright and checks it.
+7. Writes every action to an audit log (never credentials).
 
 ## Architecture
 
@@ -74,7 +75,8 @@ Article body in Markdown.
 | Body has at least 300 words | critical |
 | Links use valid URLs | critical |
 | Forbidden phrases (for example "game-changing", "in today's world") | warning |
-
+| Three or more sentences starting with the same words | warning |
+| Repeated transition words ("moreover", "furthermore") | warning |
 Critical issues block publishing. Warnings appear in the report but do not block.
 
 ## Setup
@@ -91,6 +93,7 @@ cd ..
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -e ".[dev]"
+playwright install chromium
 ```
 
 Then in WordPress (http://localhost:8080/wp-admin):
@@ -121,6 +124,9 @@ python -m cms_pipeline publish content/good-post.md --cms wordpress --dry-run
 
 # Create the draft and verify it
 python -m cms_pipeline publish content/good-post.md --cms wordpress --publish
+
+# After a human publishes the draft in WordPress, verify the live page in a real browser
+python -m cms_pipeline verify --url http://localhost:8080/cost-of-waiting/ --title "The Cost of Waiting to Use AI for Your Contract Management"
 ```
 
 Exit codes: `0` success, `1` blocked by QA, `2` error (missing file, connection or HTTP error), `3` draft created but verification failed.
@@ -147,6 +153,10 @@ Exit codes: `0` success, `1` blocked by QA, `2` error (missing file, connection 
 
 ![pytest](docs/images/05-pytest.png)
 
+**Live page verified in a real browser**
+
+![Verify](docs/images/06-verify.png)
+
 ## Safety design
 
 - **Dry run is the default.** Nothing is sent unless `--publish` is passed.
@@ -163,21 +173,20 @@ Exit codes: `0` success, `1` blocked by QA, `2` error (missing file, connection 
 pytest -v
 ```
 
-19 tests cover the loader (including a regression test for files saved with a BOM), each QA rule, and the publish command. The publish tests use a fake publisher, so they need no WordPress, no network and no credentials. They prove that dry run never sends a request and that failed QA never sends a request.
+26 tests, plus one optional browser test, cover the loader (including a regression test for files saved with a BOM), each QA rule, the publish command, and the page verification logic. The publish tests use a fake publisher, so they need no WordPress, no network and no credentials. They prove that dry run never sends a request and that failed QA never sends a request.
 
 ## Limitations
 
 - Only the WordPress adapter exists.
 - QA is rule-based. It catches mechanical problems, not accuracy or writing quality.
 - Duplicate slug detection is not implemented yet.
-- Verification uses the REST API only. It does not check the rendered page in a browser.
+- The meta description is checked as a warning, because plain WordPress does not output the excerpt as a meta description without an SEO plugin.
 - The audit log is a local JSON Lines file.
 - There are no live integration tests against the WordPress site; unit tests use a fake publisher.
 
 ## Roadmap
 
-- `verify --url` command and a Playwright test of the rendered page (status 200, title, H1, meta description, canonical URL, no placeholder text).
 - Duplicate slug check against the CMS.
-- Repeated-wording and AI-sounding-language checks, plus an optional LLM reviewer behind a small interface (`qa/deterministic.py`, `qa/llm_reviewer.py`).
+- An optional LLM reviewer behind a small interface (`qa/deterministic.py`, `qa/llm_reviewer.py`).
 - Update and rollback commands.
 - Webflow adapter, then Shopify, both implementing `Publisher`.

@@ -1,4 +1,5 @@
 import re
+from collections import Counter
 from dataclasses import dataclass
 
 from .models import Content
@@ -52,7 +53,7 @@ def run_seo_qa(content: Content) -> list[Issue]:
     if PLACEHOLDER.search(content.title + "\n" + content.description + "\n" + content.body):
         issues.append(Issue("placeholder_text", "critical", "Placeholder text found (INSERT, TBD, TODO)."))
 
-    # NEW: minimum length
+    # Minimum length
     words = len(re.findall(r"\w+", content.body))
     if words < MIN_WORDS:
         issues.append(Issue(
@@ -60,16 +61,33 @@ def run_seo_qa(content: Content) -> list[Issue]:
             f"Body has {words} words; the minimum is {MIN_WORDS}.",
         ))
 
-    # NEW: forbidden phrases (warning only, does not block)
+    # Forbidden phrases (warning only, does not block)
     text = f"{content.title}\n{content.description}\n{content.body}".lower()
     for phrase in FORBIDDEN_PHRASES:
         if phrase in text:
             issues.append(Issue("forbidden_phrase", "warning", f"Avoid the phrase: '{phrase}'."))
 
-    # NEW: link validation
+    # Link validation
     for url in LINK.findall(content.body):
         if not re.match(r"^(https?://[^\s/]+\.[^\s/]+|/|#|mailto:)", url):
             issues.append(Issue("invalid_link", "critical", f"Link is not a valid URL: '{url}'."))
+
+    # NEW: repeated sentence openings (a common sign of generated text)
+    plain = re.sub(r"^#+.*$", "", content.body, flags=re.MULTILINE)
+    sentences = re.split(r"(?<=[.!?])\s+", plain)
+    openings = Counter(
+        " ".join(re.findall(r"\w+", s.lower())[:3]) for s in sentences if len(s.split()) >= 4
+    )
+    for opening, count in openings.items():
+        if opening and count >= 3:
+            issues.append(Issue("repeated_openings", "warning",
+                                f"{count} sentences start with '{opening}'."))
+
+    # NEW: repeated transition words
+    transitions = len(re.findall(r"\b(moreover|furthermore|additionally|in conclusion|in summary)\b", text))
+    if transitions >= 3:
+        issues.append(Issue("repeated_transitions", "warning",
+                            f"Transition words like 'moreover' or 'furthermore' appear {transitions} times."))
 
     return issues
 

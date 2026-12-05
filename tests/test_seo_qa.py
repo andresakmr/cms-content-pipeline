@@ -88,3 +88,12 @@ def test_invalid_link_fails():
 def test_valid_link_passes():
     body = GOOD_BODY + "\nSee [Terzo](https://terzo.ai).\n"
     assert "invalid_link" not in codes(make_content(body=body))
+
+def test_repeated_sentence_openings_warn():
+    body = f"# {GOOD_TITLE}\n\n" + "Our tool helps teams. " * 4 + "\n"
+    assert "repeated_openings" in codes(make_content(body=body))
+
+
+def test_repeated_transitions_warn():
+    body = GOOD_BODY + "\nMoreover, a. Furthermore, b. Additionally, c.\n"
+    assert "repeated_transitions" in codes(make_content(body=body))
