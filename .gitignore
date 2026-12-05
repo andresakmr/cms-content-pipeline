@@ -3,3 +3,5 @@ learning-log.md
 __pycache__/
 .venv/
 audit_log.jsonl
+*.egg-info/
+.pytest_cache/

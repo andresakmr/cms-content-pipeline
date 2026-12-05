@@ -7,7 +7,7 @@ GOOD_DESC = (
     "AI technology is becoming more and more mainstream, but implementing a "
     "contract intelligence solution like Terzo can still feel like a huge risk."
 )
-GOOD_BODY = f"# {GOOD_TITLE}\n\nSome real text here.\n"
+GOOD_BODY = f"# {GOOD_TITLE}\n\n" + ("This is a real sentence about contracts. " * 60) + "\n"
 
 
 def make_content(**overrides) -> Content:
@@ -68,3 +68,23 @@ def test_empty_heading_fails():
 def test_placeholder_fails():
     body = f"# {GOOD_TITLE}\n\n[INSERT INTRO HERE]\n"
     assert "placeholder_text" in codes(make_content(body=body))
+
+def test_too_short_body_fails():
+    assert "too_short" in codes(make_content(body=f"# {GOOD_TITLE}\n\nShort.\n"))
+
+
+def test_forbidden_phrase_warns_but_does_not_block():
+    body = GOOD_BODY + "\nThis is a game-changing approach.\n"
+    content = make_content(body=body)
+    assert "forbidden_phrase" in codes(content)
+    assert not has_blocking_issues(run_seo_qa(content))
+
+
+def test_invalid_link_fails():
+    body = GOOD_BODY + "\nSee [this page](htp:/broken).\n"
+    assert "invalid_link" in codes(make_content(body=body))
+
+
+def test_valid_link_passes():
+    body = GOOD_BODY + "\nSee [Terzo](https://terzo.ai).\n"
+    assert "invalid_link" not in codes(make_content(body=body))
