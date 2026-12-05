@@ -31,6 +31,11 @@ Publisher interface
 API response + audit log
    ↓
 API verification (read the draft back)
+   ↓
+Human publishes the draft in the CMS
+   ↓
+Browser verification with Playwright (verify command)
+
 ```
 
 | File | Job |
@@ -42,6 +47,7 @@ API verification (read the draft back)
 | `publishers/wordpress.py` | Translates `Content` into WordPress REST API calls |
 | `audit_log.py` | Appends one JSON line per action to `audit_log.jsonl` |
 | `cli.py` | Coordinates: load, QA, plan, publish, verify |
+| `verify.py` | Opens a live page in Chromium and checks status, title, H1, canonical link, content and placeholders |
 
 The core never knows which CMS it is talking to. Adding another CMS means writing a new class that implements `Publisher`, without touching the QA or the CLI.
 
@@ -77,6 +83,7 @@ Article body in Markdown.
 | Forbidden phrases (for example "game-changing", "in today's world") | warning |
 | Three or more sentences starting with the same words | warning |
 | Repeated transition words ("moreover", "furthermore") | warning |
+
 Critical issues block publishing. Warnings appear in the report but do not block.
 
 ## Setup
